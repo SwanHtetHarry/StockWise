@@ -4,6 +4,12 @@ StockWise AI is a demand forecasting and inventory planning system designed to h
 
 The project uses historical sales data to forecast demand for the next 7 days and then recommends how much inventory should be reordered based on current stock and safety stock.
 
+## Live Demo
+
+Try StockWise AI here:
+
+(https://stockwise-ai.streamlit.app/)
+
 ---
 
 ## Problem
@@ -334,7 +340,7 @@ The application then displays:
 ## Project Structure
 
 ```text
-StockWise-AI/
+StockWise/
 │
 ├── data/
 │   └── train.csv
@@ -364,8 +370,8 @@ StockWise-AI/
 Clone the repository:
 
 ```bash
-git clone https://github.com/SwanHtetHarry/StockWise-AI.git
-cd StockWise-AI
+git clone https://github.com/SwanHtetHarry/StockWise.git
+cd StockWise
 ```
 
 Create a virtual environment:
