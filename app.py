@@ -466,7 +466,7 @@ if generate_forecast:
     with metric5:
 
         st.metric(
-            "Recommended Reorder",
+            "Reorder",
             recommendation[
                 "recommended_reorder"
             ]
