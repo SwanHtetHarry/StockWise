@@ -51,10 +51,10 @@ Example:
 ```text
 7-Day Predicted Demand: 115 units
 Current Stock: 100 units
-Safety Stock: 6 units
-Required Stock: 121 units
+Safety Stock: 21 units (suggested for a 95% target)
+Required Stock: 136 units
 
-Recommended Reorder: 21 units
+Recommended Reorder: 36 units
 Status: Stockout Risk
 ```
 
@@ -212,6 +212,24 @@ Gradient Boosting achieved the best results.
 
 Compared with the baseline, Gradient Boosting reduced the average forecasting error significantly.
 
+These scores are for **one day ahead**, using real sales from the day before.
+
+### Error Over the Full Seven Days
+
+The app forecasts seven days by feeding its own predictions back in, so that method was tested separately. A model trained only on data before October 2017 forecast all 500 store and product pairs from 86 start dates in October to December 2017.
+
+| Days ahead | StockWise MAE | Same day last week | Average of last 4 same weekdays |
+|---|---:|---:|---:|
+| 1 | **5.99** | 9.18 | 8.76 |
+| 2 | **5.98** | 9.14 | 8.73 |
+| 3 | **5.98** | 9.12 | 8.73 |
+| 4 | **5.96** | 9.11 | 8.73 |
+| 5 | **5.96** | 9.09 | 8.72 |
+| 6 | **5.96** | 9.08 | 8.70 |
+| 7 | **5.95** | 9.07 | 8.69 |
+
+The error stayed almost level across the week. Weekly totals were off by 4.6% on average, against 7.9% for repeating last week. In January to March 2017, the error went from 5.36 on day 1 to 5.42 on day 7.
+
 ---
 
 ## Why Gradient Boosting?
@@ -300,6 +318,24 @@ Recommended Reorder
 
 This transforms the machine learning prediction into a business decision.
 
+### Suggested Safety Stock
+
+Users choose how often stock should last the week: 90%, 95% or 99% of weeks. They can also set their own amount.
+
+```text
+Safety Stock = factor x sqrt(7-Day Predicted Demand + 1), rounded up
+```
+
+The factor for each target comes from past forecast errors. It was tested by quarter: the model was trained only on earlier data, and the factor was set from the 12 months before. The method was chosen on January to March 2017, then checked on the three later quarters.
+
+| 2017 quarter | Weeks with enough stock, fixed 6 units | Weeks with enough stock, 95% target | Average safety stock |
+|---|---:|---:|---:|
+| April to June | 61.4% | **95.5%** | 41 units |
+| July to September | 62.1% | **95.1%** | 41 units |
+| October to December | 63.7% | **95.4%** | 37 units |
+
+The target is an average over all products. The worst single product had enough stock in only 45% of weeks in July to September.
+
 ---
 
 ## Streamlit Application
@@ -309,13 +345,14 @@ The Streamlit dashboard allows users to select:
 - Store ID
 - Product ID
 - Current stock
-- Safety stock
+- Safety stock target, or their own amount
 
 The application then displays:
 
 - Average historical daily sales
 - 7-day predicted demand
 - Current inventory
+- Safety stock
 - Required inventory
 - Recommended reorder quantity
 - Inventory status
@@ -347,15 +384,23 @@ StockWise/
 │
 ├── models/
 │   ├── stockwise_gradient_boosting.pkl
-│   └── feature_columns.pkl
+│   ├── feature_columns.pkl
+│   └── safety_stock.json
 │
 ├── notebooks/
 │   └── 01_data_exploration.ipynb
 │
+├── scripts/
+│   └── build_safety_stock.py
+│
 ├── src/
 │   ├── __init__.py
 │   ├── forecasting.py
-│   └── inventory.py
+│   ├── inventory.py
+│   └── safety_stock.py
+│
+├── tests/
+│   └── test_safety_stock.py
 │
 ├── app.py
 ├── requirements.txt
@@ -396,14 +441,23 @@ Start the Streamlit dashboard:
 streamlit run app.py
 ```
 
+Repeat the safety stock test (add `--save` to update the factors), and run the unit tests:
+
+```bash
+python scripts/build_safety_stock.py
+pip install pytest
+python -m pytest
+```
+
 ---
 
 ## Current Limitations
 
 - Store and product names are represented only by numeric IDs.
 - External factors such as promotions, holidays, pricing, and weather are not included.
-- The current inventory recommendation uses a simplified safety-stock approach.
-- Recursive forecasting can accumulate prediction errors over longer forecasting horizons.
+- The safety stock covers one week of forecast error. It does not include supplier delays, and some products do worse than the target.
+- The dataset has very regular sales patterns. Real shops would likely see larger errors and need their own test.
+- Recursive forecasting can accumulate prediction errors beyond the seven days tested.
 - The system is designed as an AI/ML portfolio project rather than a production inventory management platform.
 
 ---
@@ -412,9 +466,8 @@ streamlit run app.py
 
 Possible improvements include:
 
-- Dynamic safety stock based on forecast uncertainty
 - Supplier lead-time integration
-- Service-level based inventory planning
+- Safety stock tuned to each product
 - XGBoost or LightGBM model comparison
 - Holiday and promotion features
 - Weather features

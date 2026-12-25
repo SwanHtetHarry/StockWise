@@ -7,6 +7,7 @@ import matplotlib.pyplot as plt
 
 from src.forecasting import forecast_next_days
 from src.inventory import weekly_inventory_recommendation
+from src.safety_stock import suggest_safety_stock
 
 
 # =========================================================
@@ -251,16 +252,31 @@ current_stock = st.sidebar.number_input(
 )
 
 
-safety_stock = st.sidebar.number_input(
-    "Safety Stock",
-    min_value=0,
-    value=6,
-    step=1,
+OWN_AMOUNT = "Set my own amount"
+
+safety_choice = st.sidebar.selectbox(
+    "Safety Stock Target",
+    [95, 90, 99, OWN_AMOUNT],
+    format_func=lambda x: (
+        x if x == OWN_AMOUNT
+        else f"Enough stock in {x}% of weeks"
+    ),
     help=(
-        "Extra inventory kept as protection "
-        "against forecast uncertainty."
+        "Extra inventory that protects against forecast errors. "
+        "The suggested amount is based on past forecast errors. "
+        "A higher target means fewer shortages but more stock to hold."
     )
 )
+
+
+if safety_choice == OWN_AMOUNT:
+
+    own_safety_stock = st.sidebar.number_input(
+        "Safety Stock",
+        min_value=0,
+        value=30,
+        step=1
+    )
 
 
 st.sidebar.divider()
@@ -343,6 +359,16 @@ if generate_forecast:
         )
 
 
+        if safety_choice == OWN_AMOUNT:
+            safety_stock = own_safety_stock
+
+        else:
+            safety_stock = suggest_safety_stock(
+                forecast_df["predicted_sales"].sum(),
+                safety_choice
+            )
+
+
         recommendation = (
             weekly_inventory_recommendation(
                 forecast_df=forecast_df,
@@ -394,7 +420,7 @@ if generate_forecast:
     )
 
 
-    metric1, metric2, metric3, metric4 = st.columns(4)
+    metric1, metric2, metric3, metric4, metric5 = st.columns(5)
 
 
     with metric1:
@@ -420,9 +446,9 @@ if generate_forecast:
     with metric3:
 
         st.metric(
-            "Required Stock",
+            "Safety Stock",
             recommendation[
-                "required_stock"
+                "safety_stock"
             ]
         )
 
@@ -430,10 +456,29 @@ if generate_forecast:
     with metric4:
 
         st.metric(
+            "Required Stock",
+            recommendation[
+                "required_stock"
+            ]
+        )
+
+
+    with metric5:
+
+        st.metric(
             "Recommended Reorder",
             recommendation[
                 "recommended_reorder"
             ]
+        )
+
+
+    if safety_choice != OWN_AMOUNT:
+
+        st.caption(
+            f"Safety stock is set so that stock lasts the week about "
+            f"{safety_choice}% of the time, averaged over all products. "
+            "Single products can do better or worse."
         )
 
 
